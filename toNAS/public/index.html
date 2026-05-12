@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LayerLint 사용 통계</title>
+  <style>
+    :root {
+      --salmon: #FA8072;
+      --salmon-soft: #FFE5D6;
+      --salmon-tint: #FFF5F0;
+      --soft-border: #F0DDD0;
+      --text-strong: #2A2A2A;
+      --text-mid: #555;
+      --text-dim: #9A9A9A;
+      --bg: #FAFAFA;
+      --card-bg: #FFFFFF;
+      --table-stripe: #FBF7F4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans KR', sans-serif;
+      background: var(--bg);
+      color: var(--text-strong);
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 2px solid var(--salmon);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 22px;
+      color: var(--text-strong);
+    }
+    header .meta {
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .controls label {
+      font-size: 13px;
+      color: var(--text-mid);
+    }
+    .controls select, .controls button {
+      padding: 6px 10px;
+      border: 1px solid var(--soft-border);
+      background: var(--card-bg);
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--text-strong);
+    }
+    .controls button:hover { background: var(--salmon-soft); }
+    section { margin-bottom: 32px; }
+    section h2 {
+      font-size: 15px;
+      margin: 0 0 12px 0;
+      color: var(--text-strong);
+      border-left: 3px solid var(--salmon);
+      padding-left: 10px;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+    .kpi-card {
+      background: var(--card-bg);
+      border: 1px solid var(--soft-border);
+      border-radius: 8px;
+      padding: 16px 18px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--salmon);
+    }
+    .kpi-value.small {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-strong);
+    }
+    .chart-card, .table-card {
+      background: var(--card-bg);
+      border: 1px solid var(--soft-border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .chart-card canvas { width: 100% !important; max-height: 320px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--soft-border);
+    }
+    th {
+      background: var(--salmon-tint);
+      color: var(--text-mid);
+      font-weight: 500;
+      font-size: 12px;
+    }
+    tbody tr:nth-child(even) td { background: var(--table-stripe); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .empty {
+      color: var(--text-dim);
+      font-size: 13px;
+      padding: 20px;
+      text-align: center;
+    }
+    details summary {
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--text-mid);
+      padding: 6px 0;
+    }
+    details[open] summary { margin-bottom: 8px; }
+    .raw-table { max-height: 400px; overflow-y: auto; font-size: 12px; }
+    .raw-table td { font-family: 'SF Mono', Consolas, monospace; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      background: var(--salmon-soft);
+      color: var(--salmon);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>LayerLint 사용 통계</h1>
+    <div class="meta">
+      <span id="last-updated">로딩 중…</span>
+      <button id="refresh-btn" style="margin-left:8px;padding:4px 10px;border:1px solid var(--soft-border);background:var(--card-bg);border-radius:6px;font-size:12px;cursor:pointer;">새로고침</button>
+    </div>
+  </header>
+
+  <div class="controls">
+    <label>기간:</label>
+    <select id="days-select">
+      <option value="7">최근 7일</option>
+      <option value="30" selected>최근 30일</option>
+      <option value="90">최근 90일</option>
+      <option value="365">최근 1년</option>
+    </select>
+  </div>
+
+  <section>
+    <div class="kpis">
+      <div class="kpi-card">
+        <div class="kpi-label">총 이벤트</div>
+        <div class="kpi-value" id="kpi-total">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">활성 사용자 (30일)</div>
+        <div class="kpi-value" id="kpi-users">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">AI 캐시 효율 (누적)</div>
+        <div class="kpi-value" id="kpi-cache">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">마지막 이벤트</div>
+        <div class="kpi-value small" id="kpi-last">—</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>일별 사용량</h2>
+    <div class="chart-card"><canvas id="chart-daily"></canvas></div>
+  </section>
+
+  <section>
+    <h2>사용자별 활동</h2>
+    <div class="table-card">
+      <table id="table-users">
+        <thead>
+          <tr>
+            <th>사용자</th>
+            <th class="num">전체</th>
+            <th class="num">이름 검사</th>
+            <th class="num">글자 정리</th>
+            <th class="num">프레임 정리</th>
+            <th class="num">적용</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>가장 많이 위반된 룰</h2>
+    <div class="chart-card"><canvas id="chart-rules"></canvas></div>
+  </section>
+
+  <section>
+    <h2>AI 캐시 효율 추이</h2>
+    <div class="chart-card"><canvas id="chart-cache"></canvas></div>
+  </section>
+
+  <section>
+    <h2>최근 이벤트 (raw)</h2>
+    <div class="table-card">
+      <details>
+        <summary>최근 100건 펼치기</summary>
+        <div class="raw-table">
+          <table id="table-recent">
+            <thead>
+              <tr>
+                <th>시각</th>
+                <th>사용자</th>
+                <th>이벤트</th>
+                <th>페이지</th>
+                <th>data</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <script src="/chart.min.js"></script>
+  <script>
+    const SALMON = '#FA8072'
+    const SALMON_DARK = '#E06A5B'
+    const SALMON_LIGHT = '#FFB89A'
+    const NEUTRAL = '#8DA89C'
+
+    const EVENT_LABEL = {
+      ruleAnalyze: '이름 검사',
+      aiTextClassify: '글자 정리',
+      aiStructureClassify: '프레임 정리',
+      applyChanges: '적용',
+    }
+    const EVENT_COLOR = {
+      ruleAnalyze: SALMON,
+      aiTextClassify: SALMON_LIGHT,
+      aiStructureClassify: SALMON_DARK,
+      applyChanges: NEUTRAL,
+    }
+    const RULE_LABEL = {
+      case: '대소문자',
+      separator: '구분자',
+      'text-suffix': '텍스트 접미사',
+      hierarchy: '계층',
+    }
+
+    let dailyChart = null
+    let rulesChart = null
+    let cacheChart = null
+
+    async function fetchJson(url) {
+      const r = await fetch(url)
+      if (!r.ok) throw new Error(`${url} → ${r.status}`)
+      return r.json()
+    }
+
+    function fmtTs(ts) {
+      if (!ts) return '—'
+      const d = new Date(ts)
+      return d.toLocaleString('ko-KR', { hour12: false })
+    }
+
+    async function loadAll() {
+      const days = Number(document.getElementById('days-select').value) || 30
+      try {
+        const [summary, daily, users, rules, cache, recent] = await Promise.all([
+          fetchJson('/api/summary'),
+          fetchJson(`/api/daily?days=${days}`),
+          fetchJson(`/api/users?days=${days}&limit=10`),
+          fetchJson('/api/rules'),
+          fetchJson(`/api/cache?days=${days}`),
+          fetchJson('/events/recent?limit=100'),
+        ])
+        renderSummary(summary)
+        renderDaily(daily)
+        renderUsers(users)
+        renderRules(rules)
+        renderCache(cache)
+        renderRecent(recent)
+        document.getElementById('last-updated').textContent =
+          '업데이트: ' + new Date().toLocaleTimeString('ko-KR', { hour12: false })
+      } catch (e) {
+        console.error(e)
+        document.getElementById('last-updated').textContent = '로드 실패: ' + e.message
+      }
+    }
+
+    function renderSummary(s) {
+      document.getElementById('kpi-total').textContent =
+        (s.totalEvents ?? 0).toLocaleString('ko-KR')
+      document.getElementById('kpi-users').textContent = s.activeUsersLast30d ?? 0
+      document.getElementById('kpi-cache').textContent =
+        s.cacheHitRate == null ? '—' : s.cacheHitRate + '%'
+      document.getElementById('kpi-last').textContent = fmtTs(s.lastEventTs)
+    }
+
+    function renderDaily(rows) {
+      const ctx = document.getElementById('chart-daily').getContext('2d')
+      if (dailyChart) dailyChart.destroy()
+      if (!rows.length) {
+        ctx.fillStyle = '#999'
+        ctx.font = '13px sans-serif'
+        ctx.fillText('데이터 없음', 12, 24)
+        return
+      }
+      const labels = rows.map((r) => r.day)
+      const events = ['ruleAnalyze', 'aiTextClassify', 'aiStructureClassify', 'applyChanges']
+      const datasets = events.map((ev) => ({
+        label: EVENT_LABEL[ev],
+        data: rows.map((r) => r[ev]),
+        borderColor: EVENT_COLOR[ev],
+        backgroundColor: EVENT_COLOR[ev] + '22',
+        tension: 0.25,
+        borderWidth: 2,
+        pointRadius: 2,
+      }))
+      dailyChart = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } },
+          scales: {
+            y: { beginAtZero: true, ticks: { precision: 0 } },
+            x: { ticks: { font: { size: 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+          },
+        },
+      })
+    }
+
+    function renderUsers(rows) {
+      const tbody = document.querySelector('#table-users tbody')
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty">데이터 없음</td></tr>'
+        return
+      }
+      tbody.innerHTML = rows
+        .map(
+          (r) => `
+        <tr>
+          <td>${r.user ?? '—'}</td>
+          <td class="num">${r.total}</td>
+          <td class="num">${r.analyzes}</td>
+          <td class="num">${r.textClassifies}</td>
+          <td class="num">${r.structureClassifies}</td>
+          <td class="num">${r.applies}</td>
+        </tr>`,
+        )
+        .join('')
+    }
+
+    function renderRules(rows) {
+      const ctx = document.getElementById('chart-rules').getContext('2d')
+      if (rulesChart) rulesChart.destroy()
+      if (!rows.length) {
+        ctx.fillStyle = '#999'
+        ctx.font = '13px sans-serif'
+        ctx.fillText('데이터 없음', 12, 24)
+        return
+      }
+      const labels = rows.map((r) => RULE_LABEL[r.rule] ?? r.rule)
+      const values = rows.map((r) => r.violations)
+      rulesChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: '위반 건수',
+              data: values,
+              backgroundColor: SALMON,
+              borderRadius: 4,
+            },
+          ],
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, ticks: { precision: 0 } } },
+        },
+      })
+    }
+
+    function renderCache(rows) {
+      const ctx = document.getElementById('chart-cache').getContext('2d')
+      if (cacheChart) cacheChart.destroy()
+      if (!rows.length) {
+        ctx.fillStyle = '#999'
+        ctx.font = '13px sans-serif'
+        ctx.fillText('데이터 없음', 12, 24)
+        return
+      }
+      const labels = rows.map((r) => r.day)
+      cacheChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: '캐시 효율 (%)',
+              data: rows.map((r) => r.hitPct),
+              borderColor: SALMON,
+              backgroundColor: SALMON + '22',
+              tension: 0.25,
+              borderWidth: 2,
+              pointRadius: 3,
+              spanGaps: true,
+              yAxisID: 'y',
+            },
+            {
+              label: 'AI 호출',
+              data: rows.map((r) => r.aiCalls),
+              borderColor: NEUTRAL,
+              backgroundColor: 'transparent',
+              borderDash: [4, 4],
+              borderWidth: 1.5,
+              pointRadius: 2,
+              yAxisID: 'y1',
+            },
+            {
+              label: '캐시 히트',
+              data: rows.map((r) => r.cacheHits),
+              borderColor: SALMON_LIGHT,
+              backgroundColor: 'transparent',
+              borderDash: [2, 4],
+              borderWidth: 1.5,
+              pointRadius: 2,
+              yAxisID: 'y1',
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } },
+          scales: {
+            y: {
+              position: 'left',
+              beginAtZero: true,
+              max: 100,
+              ticks: { callback: (v) => v + '%' },
+              title: { display: true, text: '효율 (%)', font: { size: 10 } },
+            },
+            y1: {
+              position: 'right',
+              beginAtZero: true,
+              grid: { drawOnChartArea: false },
+              ticks: { precision: 0 },
+              title: { display: true, text: '건수', font: { size: 10 } },
+            },
+            x: { ticks: { font: { size: 10 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+          },
+        },
+      })
+    }
+
+    function renderRecent(rows) {
+      const tbody = document.querySelector('#table-recent tbody')
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">데이터 없음</td></tr>'
+        return
+      }
+      tbody.innerHTML = rows
+        .map(
+          (r) => `
+        <tr>
+          <td>${fmtTs(r.ts)}</td>
+          <td>${r.user ?? '—'}</td>
+          <td><span class="badge">${EVENT_LABEL[r.event] ?? r.event}</span></td>
+          <td>${r.pageName ?? '—'}</td>
+          <td>${(r.data ?? '').replace(/[<>]/g, (c) => (c === '<' ? '&lt;' : '&gt;'))}</td>
+        </tr>`,
+        )
+        .join('')
+    }
+
+    document.getElementById('refresh-btn').addEventListener('click', loadAll)
+    document.getElementById('days-select').addEventListener('change', loadAll)
+    document.addEventListener('DOMContentLoaded', loadAll)
+  </script>
+</body>
+</html>

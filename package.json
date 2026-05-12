@@ -1,0 +1,40 @@
+{
+  "name": "figma-layerlint",
+  "dependencies": {
+    "@create-figma-plugin/ui": "^4.0.3",
+    "@create-figma-plugin/utilities": "^4.0.3",
+    "preact": "^10.29.1"
+  },
+  "devDependencies": {
+    "@create-figma-plugin/build": "^4.0.3",
+    "@create-figma-plugin/tsconfig": "^4.0.3",
+    "@figma/plugin-typings": "1.109.0",
+    "@typescript-eslint/eslint-plugin": "^8.59.0",
+    "@typescript-eslint/parser": "^8.59.0",
+    "eslint": "^8.57.1",
+    "eslint-config-prettier": "^9.1.2",
+    "prettier": "^3.8.3",
+    "typescript": ">=5"
+  },
+  "scripts": {
+    "build": "build-figma-plugin --typecheck --minify",
+    "watch": "build-figma-plugin --typecheck --watch",
+    "lint": "eslint src --ext .ts,.tsx",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\""
+  },
+  "figma-plugin": {
+    "editorType": [
+      "figma"
+    ],
+    "id": "1635626863322907396",
+    "name": "듀오톤 레이어이름 도구",
+    "documentAccess": "dynamic-page",
+    "permissions": ["currentuser"],
+    "main": "src/main.ts",
+    "ui": "src/ui.tsx",
+    "networkAccess": {
+      "allowedDomains": ["*"],
+      "reasoning": "사용자가 설정한 사내망 endpoint 호출: 로컬 또는 LAN의 Ollama AI 서버(분류) + 사용자가 운영하는 텔레메트리 수신기(선택). Figma가 사설망 IPv4를 valid URL로 받지 않아 와일드카드 사용. 모든 트래픽은 사용자가 명시한 사내망 안에서만 발생, 외부 전송 없음."
+    }
+  }
+}
